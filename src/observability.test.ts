@@ -22,12 +22,25 @@ describe('scrubMessage', () => {
 });
 
 describe('scrubBreadcrumb', () => {
-  it('콘솔 기록은 버리고 주소의 쿼리를 지운다', () => {
+  it('콘솔 기록은 버리고 주소는 호스트까지만 남긴다', () => {
     assert.equal(scrubBreadcrumb({ category: 'console', message: 'x' }), null);
     assert.deepEqual(
       scrubBreadcrumb({ category: 'http', data: { url: 'https://example.com/a?token=1', method: 'GET' } }),
-      { category: 'http', data: { url: 'https://example.com/a', method: 'GET' } },
+      { category: 'http', data: { url: 'https://example.com', method: 'GET' } },
     );
+  });
+
+  it('GitHub 요청 주소의 저장소 이름과 커밋을 남기지 않는다', () => {
+    const scrubbed = scrubBreadcrumb({
+      category: 'http',
+      data: { url: 'https://api.github.com/repos/someone/private-repo/commits/abc123', method: 'GET' },
+    });
+
+    assert.equal(scrubbed?.data?.url, 'https://api.github.com');
+  });
+
+  it('주소로 읽을 수 없는 값은 쿼리만 지운다', () => {
+    assert.equal(scrubBreadcrumb({ category: 'http', data: { url: '/relative/path?x=1' } })?.data?.url, '/relative/path');
   });
 });
 
