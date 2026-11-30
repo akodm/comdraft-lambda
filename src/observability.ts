@@ -7,7 +7,7 @@ import type { ReportContext } from './run-job.ts';
  * - SENTRY_DSN 이 없으면 꺼짐 (로컬 실행, 테스트)
  * - 오류만 보냄: 성능 추적·로그 전송은 쓰지 않음
  * - SDK 가 스스로 모으는 데이터는 모두 끔 (특히 지역 변수: 커밋 코드, 직접 입력 코드, 토큰이 들어 있음)
- * - 보내기 전 메시지의 토큰 형태를 가리고 길이를 제한, 주소 기록은 쿼리를 지움
+ * - 보내기 전 메시지의 토큰 형태를 가리고 길이를 제한, 주소 기록은 호스트까지만 남김
  * - 태그에는 작업 id, 단계, 사유 코드 같은 식별자만 (저장소 이름·요청 문구·코드·응답은 넣지 않음)
  */
 
@@ -35,12 +35,21 @@ export const scrubMessage = (message: string): string => {
 
 const stripQuery = (url: string): string => url.replace(/[?#].*$/, '');
 
+// 바깥 요청 주소는 호스트까지만 (GitHub 경로의 비공개 저장소 이름·커밋, 사용자가 넣은 참고 링크 경로를 남기지 않음)
+const toOrigin = (url: string): string => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return stripQuery(url);
+  }
+};
+
 export const scrubBreadcrumb = (breadcrumb: Breadcrumb): Breadcrumb | null => {
   // 콘솔 기록은 보내지 않음
   if (breadcrumb.category === 'console') return null;
 
   const data = breadcrumb.data ? { ...breadcrumb.data } : undefined;
-  if (data && typeof data.url === 'string') data.url = stripQuery(data.url);
+  if (data && typeof data.url === 'string') data.url = toOrigin(data.url);
 
   return {
     ...breadcrumb,

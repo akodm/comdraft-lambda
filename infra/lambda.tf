@@ -28,10 +28,23 @@ resource "aws_iam_role" "lambda" {
 
 # Anthropic Workload Identity Federation: 실행 역할로 서명된 웹 ID 토큰(JWT)을 받아 Anthropic 토큰으로 교환
 # - 계정 단위 설정 "Outbound web identity federation" 을 먼저 켜야 함 (IAM > Account settings, 수동)
+# - audience 를 Anthropic 으로만 제한 (Lambda 가 털려도 다른 서비스용 토큰은 못 받게, audience 없는 요청도 거부)
 data "aws_iam_policy_document" "lambda_web_identity" {
   statement {
     actions   = ["sts:GetWebIdentityToken"]
     resources = ["*"]
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "sts:IdentityTokenAudience"
+      values   = ["https://api.anthropic.com"]
+    }
+
+    condition {
+      test     = "Null"
+      variable = "sts:IdentityTokenAudience"
+      values   = ["false"]
+    }
   }
 }
 
