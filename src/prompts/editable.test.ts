@@ -15,8 +15,8 @@ const LOCALES = ['ko', 'en'] as const;
 
 describe('EDITABLE_PROMPT_KEYS', () => {
   it('정해진 키를 모두 가짐', () => {
-    assert.equal(EDITABLE_PROMPT_KEYS.length, 6 + 3 + 3 + 3 + 9);
-    for (const key of ['plan.system', 'fill.system', 'tone.plain', 'postType.lecture', 'length.long.target', 'requiredBlocks.h1']) {
+    assert.equal(EDITABLE_PROMPT_KEYS.length, 6 + 3 + 4 + 3 + 9);
+    for (const key of ['plan.system', 'fill.system', 'tone.plain', 'postType.lecture', 'postType.worklog', 'length.long.target', 'requiredBlocks.h1']) {
       assert.ok((EDITABLE_PROMPT_KEYS as readonly string[]).includes(key), key);
     }
   });

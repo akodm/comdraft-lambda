@@ -9,7 +9,7 @@ import type { StoredAnalysis } from '../generation/stored-analysis.ts';
 export const TONES = ['plain', 'friendly', 'professional'] as const;
 export type Tone = (typeof TONES)[number];
 
-export const POST_TYPES = ['experience', 'lecture', 'experiment'] as const;
+export const POST_TYPES = ['experience', 'lecture', 'experiment', 'worklog'] as const;
 export type PostType = (typeof POST_TYPES)[number];
 
 export const LENGTHS = ['short', 'medium', 'long'] as const;
