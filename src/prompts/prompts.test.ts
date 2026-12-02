@@ -1185,6 +1185,15 @@ describe('getPromptPack', () => {
     assert.ok(text.includes(pack.length.medium.target));
   });
 
+  it('worklog 글 종류 문구가 옵션 표에 들어간다', () => {
+    for (const locale of ['ko', 'en'] as const) {
+      const pack = getPromptPack(locale);
+      assert.notEqual(pack.postType.worklog, '', locale);
+      const text = pack.write.user(writeInput(context({ postType: 'worklog', locale })));
+      assert.ok(text.includes(pack.postType.worklog), locale);
+    }
+  });
+
   it('작성 입력에 사실, 코드 원문, 빈칸, 링크 제목이 번호와 함께 들어간다', () => {
     const text = getPromptPack('en').write.user(writeInput());
     // 커밋 출처는 내부 근거로만 쓰고 작성 단계에 넘기지 않는다

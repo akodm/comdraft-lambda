@@ -45,6 +45,8 @@ const postType: PromptPack['postType'] = {
     'why this technique is needed → the core concept explained with this work\'s code → how to apply it, step by step → points to watch out for and wrap-up. Put the concept and method at the center, not the timeline of the work, so readers can learn by following along',
   experiment:
     'the question you set out to check → how you tried it (method) → what came out (results; ask with a blank when there is no evidence) → what the results tell you (interpretation). Write in the order of the question and the check, not the order of the work. State the question once in the introduction, concretely saying what you set out to check, and do not bring it back in every section as "the next question was …"',
+  worklog:
+    'what led to this piece of work → what was changed and added → close with "so in this work, I did …". Since this is a work log, keep it short and plain, and do not add a separate section title such as "Conclusion" or "Summary" just for the ending. Do not write it as a story continuing from earlier work',
 };
 
 const length: PromptPack['length'] = {
