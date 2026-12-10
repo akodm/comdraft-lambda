@@ -6,6 +6,7 @@ import { estimateTokens, LINK_PREVIEW_CHARS, PLAN_CATALOG_TOKENS } from '../gene
 import type { PreparedCommit, PreparedFile, PreparedHunk } from '../generation/prepare.ts';
 import type { Analysis, LinkRoleEntry, Plan } from '../generation/schemas.ts';
 import type { ReviewIssue } from '../generation/review.ts';
+import { redactSecrets } from '../generation/secrets.ts';
 import type { StoredAnalysis } from '../generation/stored-analysis.ts';
 import {
   LENGTHS,
@@ -74,7 +75,9 @@ export const resolveOptions = (context: JobContext): ResolvedOptions => ({
   requiredBlocks: REQUIRED_BLOCKS.filter((block) => context.requiredBlocks.includes(block)),
 });
 
-export const tagRequest = (text: string): string => element('request', {}, escapeTagText(text));
+// 작성자가 쓴 요청 문구 (붙여 넣은 비밀값이 모델 입력으로 넘어가지 않게 가린다)
+export const tagRequest = (text: string): string =>
+  element('request', {}, escapeTagText(redactSecrets(text)));
 
 // 작성자가 되묻기 질문에 답한 쌍 (질문 순서대로). 답한 쌍이 없으면(처음 실행, 그냥 작성) 빈 문자열
 export const renderClarification = (clarification: GenerationClarification | null): string => {
@@ -88,7 +91,11 @@ export const renderClarification = (clarification: GenerationClarification | nul
         element(
           'qa',
           { id: pair.id },
-          [inline('question', {}, pair.question), inline('answer', {}, pair.answer)].join('\n'),
+          [
+            inline('question', {}, pair.question),
+            // 작성자가 답에 붙여 넣은 비밀값도 모델 입력으로 넘기지 않는다
+            inline('answer', {}, redactSecrets(pair.answer)),
+          ].join('\n'),
         ),
       )
       .join('\n'),

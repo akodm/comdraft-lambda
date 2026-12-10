@@ -212,7 +212,7 @@ const BARE_URL = new RegExp(
   String.raw`(?:(?:https?|ftp):\/\/|www\.)[^\s<>()\[\]{}\\` + '`' + String.raw`-]*`,
   'gi',
 );
-const stripUrls = (text: string): string => {
+export const stripUrls = (text: string): string => {
   let current = text;
   for (;;) {
     const next = current.replace(BARE_URL, ' ');

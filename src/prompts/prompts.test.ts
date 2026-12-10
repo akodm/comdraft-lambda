@@ -1498,6 +1498,18 @@ describe('되묻기 판단과 작성자 맥락', () => {
     });
   }
 
+  it('요청 문구와 되묻기 답의 비밀값은 프롬프트에 넣기 전에 가린다', () => {
+    const token = 'ghp_' + 'a'.repeat(36);
+    const withSecret: GenerationClarification = {
+      ...answered(),
+      answers: [{ id: 'Q1', answer: `토큰은 ${token} 입니다` }],
+    };
+
+    assert.ok(!renderClarification(withSecret).includes(token));
+    assert.ok(renderClarification(withSecret).includes('[가림]'));
+    assert.ok(!tagRequest(`이 토큰 ${token} 쓰는 법`).includes(token));
+  });
+
   it('renderClarification 은 답한 쌍만 질문 순서대로 넣고, 없으면 빈 문자열이다', () => {
     const both: GenerationClarification = {
       ...answered(),

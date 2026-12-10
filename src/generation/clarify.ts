@@ -1,5 +1,7 @@
 import type { GenerationClarification } from '../contract.ts';
+import { stripUrls } from './assemble.ts';
 import type { ClarifyRequest, RawPlan } from './schemas.ts';
+import { redactSecrets } from './secrets.ts';
 
 // 되묻기 한도. 질문·보기 수와 문장 길이는 모델이 어겨도 여기서 맞춘다 (comdraft 화면이 이 한도를 전제로 한다)
 export const CLARIFY_MAX_QUESTIONS = 3;
@@ -11,8 +13,13 @@ export const CLARIFY_QUESTION_MAX = 200;
 export const CLARIFY_OPTION_MAX = 120;
 
 // 앞뒤 공백을 빼고 상한 글자 수까지만 남긴다
+// 질문 카드는 작성자에게 그대로 보이므로, 참고 페이지나 남의 커밋에 심은 문장이 링크를 걸거나
+// 비밀값을 되묻게 만들지 못하도록 링크는 지우고 비밀값처럼 보이는 부분은 가린다
 const clip = (text: string, max: number): string =>
-  Array.from(text.trim()).slice(0, max).join('').trim();
+  Array.from(redactSecrets(stripUrls(text)).replace(/\s+/g, ' ').trim())
+    .slice(0, max)
+    .join('')
+    .trim();
 
 // 비어 있지 않은 문장만 앞에서 limit 개까지, 상한 글자 수로 자른다
 const keepSentences = (texts: string[], limit: number, max: number): string[] =>
