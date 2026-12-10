@@ -78,6 +78,9 @@ Lambda 환경 변수는 Terraform(`infra/lambda.tf`)이 주입함. 값은 git �
 | `ANTHROPIC_WORKSPACE_ID` | `anthropic_workspace_id` | 워크스페이스 ID (규칙이 워크스페이스 하나만 허용하면 빈 값) |
 | `SENTRY_DSN` | `sentry_dsn` | Sentry 오류 보고 DSN (comdraft-lambda 프로젝트, 빈 값이면 보내지 않음) |
 | `SENTRY_ENVIRONMENT` | `sentry_environment` | Sentry environment (기본 `production`) |
+| `AWS_REGION` | (Lambda 가 자동으로 넣음) | Anthropic 연동·SDK 리전 |
+
+변수 견본은 `infra/terraform.tfvars.example` 에 있음 (필수·선택 표시, 기본값이 있는 설정, 적용 후 comdraft 에 넣을 출력값 포함).
 
 ### DB 계정 (최소 권한)
 
