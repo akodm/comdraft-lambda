@@ -104,6 +104,6 @@ variable "api_throttle_burst_limit" {
 }
 
 variable "daily_report_email" {
-  description = "일일 현황 보고를 받을 이메일 (SNS 이메일 구독)"
+  description = "주간 현황 보고를 받을 이메일 (SNS 이메일 구독)"
   type        = string
 }

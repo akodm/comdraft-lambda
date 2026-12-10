@@ -12,7 +12,7 @@ export interface FederationConfig {
 }
 
 export interface LambdaConfig {
-  // Supabase Supavisor 트랜잭션 풀러(6543) 주소, comdraft 계정
+  // Supabase Supavisor 트랜잭션 풀러(6543) 주소, Lambda 전용 comdraft_lambda 계정 (infra/db-role.sql)
   databaseUrl: string;
   supabaseUrl: string;
   // Realtime Broadcast 전송용 공개 키 (신호만 보내므로 공개 키로 충분)

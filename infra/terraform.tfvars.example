@@ -1,22 +1,63 @@
 # 복사해서 infra/terraform.tfvars 로 만든 뒤 값을 채움 (terraform.tfvars 는 git 에서 제외됨)
+# 실제 값은 terraform.tfvars 에만 적고, README·코드·채팅·로그에 남기지 않음
+# 적용한 값은 terraform.tfstate 에도 평문으로 남으므로 그 파일도 공유하지 않음 (chmod 600)
+
+# ─────────────────────────────────────────────
+# Terraform 실행
+# ─────────────────────────────────────────────
+# [필수] Terraform 이 쓸 AWS CLI 프로필 (~/.aws/credentials)
 aws_profile = "comdraft-main-iam"
 
-# Supabase Supavisor 트랜잭션 풀러(6543), comdraft 계정 (comdraft 프로젝트 .env.production 의 DATABASE_URL 과 같은 값)
-database_url = "postgresql://comdraft.<project-ref>:<password>@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres"
+# ─────────────────────────────────────────────
+# Lambda 환경 변수로 들어가는 값 (infra/lambda.tf)
+# ─────────────────────────────────────────────
+# [필수] DATABASE_URL: Supavisor 트랜잭션 풀러(6543), Lambda 전용 최소 권한 계정 comdraft_lambda (infra/db-role.sql)
+#        웹 앱 계정(comdraft)을 쓰지 않음. 비밀번호는 주소에 넣기 쉬운 영문·숫자만
+database_url = "postgresql://comdraft_lambda.<project-ref>:<password>@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres"
 
+# [필수] SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY: Realtime Broadcast 전송용 (comdraft 의 NEXT_PUBLIC_SUPABASE_* 와 같은 값)
 supabase_url             = "https://<project-ref>.supabase.co"
 supabase_publishable_key = "sb_publishable_..."
 
-# Anthropic Workload Identity Federation (API 키 대신, 모두 비밀값이 아닌 ID)
-# Claude Console > Settings > Workload identity > Connect workload (AWS) 에서 만든 값
+# [필수] ANTHROPIC_*: Anthropic Workload Identity Federation (API 키 대신 쓰는 ID, 비밀값 아님)
+#        Claude Console > Settings > Workload identity > Connect workload (AWS) 에서 만든 값
 anthropic_federation_rule_id = "fdrl_..."
 anthropic_organization_id    = "00000000-0000-0000-0000-000000000000"
 anthropic_service_account_id = "svac_..."
-# 규칙이 워크스페이스 하나만 허용하면 빈 값
+# [선택] 규칙이 워크스페이스 하나만 허용하면 빈 값
 anthropic_workspace_id = ""
 
-# Sentry 오류 보고 (comdraft-lambda 프로젝트의 DSN, 빈 값이면 보내지 않음)
-sentry_dsn = "https://<key>@<org>.ingest.us.sentry.io/<project-id>"
+# [선택] SENTRY_DSN: comdraft-lambda 프로젝트 (org akodm, Sentry > Settings > Projects > comdraft-lambda > Client Keys)
+#        빈 값이면 보내지 않음
+sentry_dsn = "https://<key>@<org-id>.ingest.us.sentry.io/<project-id>"
+# [선택] SENTRY_ENVIRONMENT (기본 production)
+# sentry_environment = "production"
 
-# 일일 현황 보고를 받을 이메일 (적용 후 AWS 확인 메일의 링크를 눌러야 전달 시작)
+# AWS_REGION 은 Lambda 가 자동으로 넣고, SENTRY_RELEASE 는 Terraform 이 넣지 않음 (비면 release 없이 보냄)
+
+# ─────────────────────────────────────────────
+# 주간 현황 보고 (SNS 토픽 comdraft-daily-report 의 이메일 구독)
+# ─────────────────────────────────────────────
+# [필수] 보고를 받을 이메일 (적용 후 AWS 확인 메일의 링크를 눌러야 전달 시작)
+#        토픽 ARN 은 terraform output daily_report_topic_arn → comdraft 의 Vercel 환경 변수 DAILY_REPORT_TOPIC_ARN
 daily_report_email = "you@example.com"
+
+# ─────────────────────────────────────────────
+# 기본값이 있는 설정 (바꿀 때만 주석을 풂, 설명은 infra/variables.tf)
+# ─────────────────────────────────────────────
+# aws_region                   = "ap-northeast-2"
+# name                         = "comdraft-generation"
+# lambda_timeout_seconds       = 720  # comdraft lib/generation/contract.ts 의 GENERATION_LAMBDA_TIMEOUT_MS 와 맞춤
+# lambda_memory_mb             = 256
+# lambda_reserved_concurrency  = -1
+# lambda_max_event_age_seconds = 60   # comdraft 의 GENERATION_QUEUED_TIMEOUT_MS 와 맞춤
+# api_throttle_rate_limit      = 1
+# api_throttle_burst_limit     = 5
+
+# ─────────────────────────────────────────────
+# 적용 후 comdraft(Vercel Production) 에 넣을 값
+# ─────────────────────────────────────────────
+# terraform output generation_api_url     → GENERATION_API_URL
+# terraform output daily_report_topic_arn → DAILY_REPORT_TOPIC_ARN
+# terraform output invoker_user_name      → 이 IAM 사용자의 액세스 키를 직접 발급해
+#                                            GENERATION_AWS_ACCESS_KEY_ID / GENERATION_AWS_SECRET_ACCESS_KEY
