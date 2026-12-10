@@ -16,7 +16,7 @@ variable "name" {
 }
 
 variable "database_url" {
-  description = "Supabase Supavisor 트랜잭션 풀러(6543) 주소, comdraft 계정"
+  description = "Supabase Supavisor 트랜잭션 풀러(6543) 주소, comdraft_lambda 전용 계정 (infra/db-role.sql)"
   type        = string
   sensitive   = true
 }
