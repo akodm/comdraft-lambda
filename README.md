@@ -79,6 +79,24 @@ Lambda 환경 변수는 Terraform(`infra/lambda.tf`)이 주입함. 값은 git �
 | `SENTRY_DSN` | `sentry_dsn` | Sentry 오류 보고 DSN (comdraft-lambda 프로젝트, 빈 값이면 보내지 않음) |
 | `SENTRY_ENVIRONMENT` | `sentry_environment` | Sentry environment (기본 `production`) |
 
+### DB 계정 (최소 권한)
+
+Lambda 는 웹 앱 계정(`comdraft`)이 아니라 전용 계정 `comdraft_lambda` 로 접속함. Lambda 는 남이 쓴 커밋·코드와 외부 웹페이지를 다루므로, 뚫려도 comdraft 스키마 전체를 읽거나 지울 수 없게 나눔. 권한은 `infra/db-role.sql` 에 있음.
+
+- 읽기: 작업 행(`draft_prompt`), 초안의 id·주인·저장소(본문 제외), 저장소 owner/name, 사용자 id·등급·밴·사용량 초기화 시각(이름·이메일 제외), 사용량 정책, AI 중지 설정, 어드민 프롬프트
+- 쓰기: 작업 행의 상태·결과·사용량 칸 13개, 프롬프트 기본값(`ai_prompt_default`)
+- 그 밖의 테이블(게시글, 계정·토큰, 이미지 등)과 칸은 접근 불가
+
+Lambda 코드가 새 칸이나 테이블을 읽거나 쓰게 되면 `infra/db-role.sql` 과 운영 DB 권한을 함께 늘려야 함 (늘리지 않으면 작업이 권한 오류로 실패).
+
+적용 순서 (운영 DB 작업이라 사람이 직접):
+
+1. 새 비밀번호를 만든다 (주소에 넣기 쉬운 문자만): `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-40`
+2. Supabase 대시보드 > SQL Editor 에서 `infra/db-role.sql` 의 `REPLACE_WITH_NEW_PASSWORD` 를 1의 값으로 바꿔 실행한다 (파일에는 실제 값을 적지 않는다)
+3. `infra/terraform.tfvars` 의 `database_url` 에서 사용자 이름만 `comdraft.<프로젝트 ref>` → `comdraft_lambda.<프로젝트 ref>` 로, 비밀번호를 1의 값으로 바꾼다 (주소·포트 6543 은 그대로)
+4. `terraform plan` 에서 Lambda 환경 변수만 바뀌는지 확인하고 `terraform apply`
+5. comdraft 에서 초안을 하나 작성해 정상인지 확인한다. 실패하면 `database_url` 을 원래 값으로 되돌려 apply 하면 이전 상태로 돌아간다
+
 Anthropic 인증은 API 키 없이 **Workload Identity Federation** 을 씀. Lambda 가 실행 역할로 AWS STS `GetWebIdentityToken` 을 호출해 받은 JWT 를 Anthropic 단기 토큰으로 교환함(SDK 가 캐시와 갱신을 처리). 위 값들은 모두 비밀값이 아닌 ID 이고, `ANTHROPIC_API_KEY` 는 쓰지 않음(설정돼 있으면 혼동의 원인이 되므로 넣지 말 것).
 
 ### Anthropic 연동 설정 (최초 1회)
