@@ -3,6 +3,15 @@ output "generation_api_url" {
   value       = "${aws_api_gateway_stage.prod.invoke_url}/generations"
 }
 
+output "translation_api_url" {
+  description = "Next.js 의 번역 요청 주소 (TRANSLATION_API_URL)"
+  value       = "${aws_api_gateway_stage.prod.invoke_url}/translations"
+}
+
+output "translation_function_name" {
+  value = aws_lambda_function.translation.function_name
+}
+
 output "invoker_user_name" {
   description = "Next.js 서버용 IAM 사용자 (액세스 키는 직접 발급)"
   value       = aws_iam_user.invoker.name

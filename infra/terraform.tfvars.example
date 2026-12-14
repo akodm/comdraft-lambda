@@ -15,6 +15,10 @@ aws_profile = "comdraft-main-iam"
 #        웹 앱 계정(comdraft)을 쓰지 않음. 비밀번호는 주소에 넣기 쉬운 영문·숫자만
 database_url = "postgresql://comdraft_lambda.<project-ref>:<password>@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres"
 
+# [필수] 번역 함수의 DATABASE_URL: 번역 전용 최소 권한 계정 comdraft_translation (infra/translation-db-role.sql)
+#        작성 함수 계정(comdraft_lambda)과 나눔. 비밀번호는 주소에 넣기 쉬운 영문·숫자만
+translation_database_url = "postgresql://comdraft_translation.<project-ref>:<password>@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres"
+
 # [필수] SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY: Realtime Broadcast 전송용 (comdraft 의 NEXT_PUBLIC_SUPABASE_* 와 같은 값)
 supabase_url             = "https://<project-ref>.supabase.co"
 supabase_publishable_key = "sb_publishable_..."
@@ -51,6 +55,8 @@ daily_report_email = "you@example.com"
 # lambda_memory_mb             = 256
 # lambda_reserved_concurrency  = -1
 # lambda_max_event_age_seconds = 60   # comdraft 의 GENERATION_QUEUED_TIMEOUT_MS 와 맞춤
+# translation_timeout_seconds      = 300 # Sonnet 호출 제한 240초 + 저장 여유
+# translation_reserved_concurrency = -1  # 계정 동시성 한도를 올렸으면 2
 # api_throttle_rate_limit      = 1
 # api_throttle_burst_limit     = 5
 
@@ -58,6 +64,7 @@ daily_report_email = "you@example.com"
 # 적용 후 comdraft(Vercel Production) 에 넣을 값
 # ─────────────────────────────────────────────
 # terraform output generation_api_url     → GENERATION_API_URL
+# terraform output translation_api_url    → TRANSLATION_API_URL (그리고 TRANSLATION_RUNNER=lambda)
 # terraform output daily_report_topic_arn → DAILY_REPORT_TOPIC_ARN
 # terraform output invoker_user_name      → 이 IAM 사용자의 액세스 키를 직접 발급해
 #                                            GENERATION_AWS_ACCESS_KEY_ID / GENERATION_AWS_SECRET_ACCESS_KEY

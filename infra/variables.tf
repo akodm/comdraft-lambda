@@ -21,6 +21,12 @@ variable "database_url" {
   sensitive   = true
 }
 
+variable "translation_database_url" {
+  description = "번역 함수의 DB 주소: Supavisor 트랜잭션 풀러(6543), comdraft_translation 전용 계정 (infra/translation-db-role.sql)"
+  type        = string
+  sensitive   = true
+}
+
 variable "supabase_url" {
   description = "Supabase 프로젝트 URL (Realtime Broadcast 전송용)"
   type        = string
@@ -89,6 +95,18 @@ variable "lambda_max_event_age_seconds" {
   description = "비동기 호출이 대기열에서 기다릴 수 있는 최대 시간 (Next.js 의 GENERATION_QUEUED_TIMEOUT_MS 와 맞출 것)"
   type        = number
   default     = 60
+}
+
+variable "translation_timeout_seconds" {
+  description = "번역 함수 실행 시간 제한 초 (Sonnet 호출 제한 240초를 담는다. comdraft 의 TRANSLATION_STALE_MS 15분보다 짧게)"
+  type        = number
+  default     = 300
+}
+
+variable "translation_reserved_concurrency" {
+  description = "번역 함수 동시 실행 수 (-1: 제한 없음). 계정 동시성 한도가 10 인 신규 계정에서는 예약할 수 없으므로 -1 유지 (한도를 올리면 2)"
+  type        = number
+  default     = -1
 }
 
 variable "api_throttle_rate_limit" {
