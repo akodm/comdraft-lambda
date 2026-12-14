@@ -128,6 +128,25 @@ describe('Lambda 환경 변수와 Terraform', () => {
   });
 });
 
+describe('번역 함수 환경 변수 (infra/translation.tf)', () => {
+  const reads = collectEnvReads(listSourceFiles(SRC));
+  const injected = parseLambdaEnvironment(readFileSync(join(INFRA, 'translation.tf'), 'utf8'));
+
+  it('loadTranslationConfig 가 읽는 값을 모두 넣고, Supabase 키는 넣지 않음', () => {
+    for (const name of ['DATABASE_URL', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_ORGANIZATION_ID', 'ANTHROPIC_SERVICE_ACCOUNT_ID']) {
+      assert.ok(injected.has(name), `translation.tf environment 에 없는 환경 변수: ${name}`);
+    }
+
+    assert.deepEqual([...injected].filter((name) => name.startsWith('SUPABASE_')), []);
+  });
+
+  it('넣는 환경 변수는 코드가 모두 읽음', () => {
+    const unused = [...injected].filter((name) => !reads.has(name));
+
+    assert.deepEqual(unused, [], `코드가 읽지 않는데 translation.tf 가 넣는 환경 변수: ${unused.join(', ')}`);
+  });
+});
+
 describe('파서', () => {
   it('lambda.tf 의 environment 이름만 뽑음', () => {
     const tf = 'resource "x" "y" {\n  environment {\n    variables = {\n      A_KEY = var.a\n      # 주석\n      B_KEY = var.b\n    }\n  }\n  timeout = 1\n}\n';

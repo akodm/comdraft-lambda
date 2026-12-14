@@ -63,3 +63,36 @@ export interface JSONContent {
 export interface TranslationSource {
   content: JSONContent;
 }
+
+// 글 언어 (post_translation.locale, DB 제약으로 두 값만 저장됨)
+export const TRANSLATION_LOCALES = ['ko', 'en'] as const;
+export type TranslationLocale = (typeof TRANSLATION_LOCALES)[number];
+
+export const isTranslationLocale = (value: unknown): value is TranslationLocale =>
+  TRANSLATION_LOCALES.some((locale) => locale === value);
+
+// 저장된 원문 스냅숏 검사 (본문이 Tiptap 문서 모양인지만 봄)
+export const parseTranslationSource = (value: unknown): TranslationSource | null => {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+
+  const { content } = value as Record<string, unknown>;
+
+  if (typeof content !== 'object' || content === null || Array.isArray(content)) {
+    return null;
+  }
+
+  return (content as JSONContent).type === 'doc' ? { content: content as JSONContent } : null;
+};
+
+// API Gateway 가 넘기는 요청 본문 { jobId } (API Gateway 모델 검증을 거치지만 Lambda 에서도 한 번 더 확인)
+export const parseTranslationRequest = (event: unknown): { jobId: string } | null => {
+  if (typeof event !== 'object' || event === null) {
+    return null;
+  }
+
+  const { jobId } = event as Record<string, unknown>;
+
+  return typeof jobId === 'string' && jobId.length > 0 && jobId.length <= 64 ? { jobId } : null;
+};
