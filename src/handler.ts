@@ -1,8 +1,6 @@
-import type Anthropic from '@anthropic-ai/sdk';
-import { GetWebIdentityTokenCommand, STSClient } from '@aws-sdk/client-sts';
 import type { Context } from 'aws-lambda';
 import { createBroadcaster } from './broadcast.ts';
-import { loadConfig, type LambdaConfig } from './config.ts';
+import { loadConfig } from './config.ts';
 import { parseGenerationRequest } from './contract.ts';
 import { getDatabase, type Database } from './db.ts';
 import { createCommitFetcher } from './github.ts';
@@ -10,7 +8,7 @@ import { createClaudeFiller } from './fill.ts';
 import { createJobStore } from './jobs.ts';
 import { publishPromptDefaults } from './prompt-defaults.ts';
 import { createLinkFetch, fetchReferenceLinks } from './generation/links.ts';
-import { createAnthropicClient } from './generation/anthropic-client.ts';
+import { getFederatedAnthropicClient } from './generation/federated-client.ts';
 import { createAnthropicLlm } from './generation/llm.ts';
 import { createClaudePipeline } from './pipeline.ts';
 import { createReporter, flushObservability, initObservability } from './observability.ts';
@@ -19,22 +17,6 @@ import { runJob, type RunJobOutcome } from './run-job.ts';
 // 콜드 스타트에 한 번 (SENTRY_DSN 이 없으면 꺼짐)
 initObservability();
 
-// 같은 실행 환경(웜 스타트)에서는 클라이언트를 재사용해 교환한 Anthropic 토큰을 캐시로 씀
-let anthropicClient: Anthropic | null = null;
-
-const getAnthropicClient = (config: LambdaConfig) => {
-  if (!anthropicClient) {
-    // GetWebIdentityToken 은 리전 STS 엔드포인트에서만 제공됨
-    const sts = new STSClient({ region: config.awsRegion });
-
-    anthropicClient = createAnthropicClient(config.federation, async (request) => {
-      const output = await sts.send(new GetWebIdentityTokenCommand(request));
-      return output.WebIdentityToken;
-    });
-  }
-
-  return anthropicClient;
-};
 
 // 프롬프트 기본값 올리기는 컨테이너당 한 번만 시작하고 기다리지 않는다.
 // 실패해도 작업에는 영향이 없고 (프롬프트 내용은 로그에 남기지 않음) 다음 콜드 스타트에 다시 시도한다.
@@ -92,7 +74,7 @@ const execute = async (
   publishDefaultsOnce(sql);
 
   // Anthropic 인증은 API 키 없이 Lambda 실행 역할로 연동 (Workload Identity Federation)
-  const client = getAnthropicClient(config);
+  const client = getFederatedAnthropicClient(config);
   // 링크 요청 함수는 호출마다 한 번만 만든다
   const linkFetch = createLinkFetch();
   const remainingTimeMs = () => context.getRemainingTimeInMillis();

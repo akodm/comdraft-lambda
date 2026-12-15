@@ -30,6 +30,23 @@ Next.js 서버 (comdraft) ──SigV4──▶ API Gateway (REST, IAM 인증, �
 - 사용하지 않는 AWS 서비스: Step Functions, VPC, CloudWatch Logs(실행 역할에 `logs:*` 권한 없음), SQS (SNS 는 comdraft 의 일일 현황 보고 메일에만 씀)
 - 요청/신호 형식과 오류 코드는 comdraft 의 `lib/generation/contract.ts` 와 이 저장소의 `src/contract.ts` 를 같게 유지합니다.
 
+### 게시글 번역 (두 번째 함수)
+
+```text
+comdraft (게시할 때 번역 요청) ──SigV4──▶ API Gateway POST /translations { jobId }
+                                            │ 비동기(Event) 호출, 즉시 202
+                                            ▼
+                                 Lambda ${name}-translation (src/translation/handler.ts)
+                                   작업 시작 → AI 중지 확인 → 번역 조각 만들기 → Sonnet 번역 → 구조 검증 → 재조립 → 저장
+```
+
+- 원문은 작업 행(`post_translation_job.source`)의 스냅숏에서만 읽습니다. 요청 본문은 `{ jobId }` 뿐입니다.
+- 본문은 문단·제목 블록마다 조각 하나로 보냅니다. 서식·링크는 `<mN>` 태그 번호로, 인라인 코드는 `<cN/>` 자리 표시로만 오가므로, AI 는 코드·링크 주소·이미지·문서 구조를 보지도 바꾸지도 못합니다. 결과의 조각 id·태그 종류와 개수가 원문과 다르면 저장하지 않습니다(`invalid_output`).
+- 제목·slug·요약은 번역된 본문에서 comdraft 게시와 같은 규칙으로 만듭니다(`src/translation/text.ts`).
+- 저장은 한 트랜잭션입니다. 그 사이 원문이 다시 게시됐으면 `source_changed` 로 실패하고, 이미 대체·시간 초과된 작업은 결과를 버립니다.
+- 번역은 사용자 할당량에 들어가지 않습니다(사용량은 작업 행에만 기록). comdraft 가 하루 10회, 원문 30,000자, 글·언어마다 진행 중 작업 하나로 제한합니다.
+- 조각 규칙과 오류 코드는 comdraft 의 `lib/translation/` 와 이 저장소의 `src/translation/` 를 같게 유지합니다(양쪽 테스트가 같은 입력·출력 표).
+
 ## 기술 스택
 
 | 영역 | 사용 기술 |
@@ -51,6 +68,7 @@ src/generation/      커밋 준비, 링크 수집, 비밀값 처리, 예상량, 
 src/prompts/         단계별 프롬프트 (한국어·영어)
 src/jobs.ts          작업 저장소 (DB)
 src/quota.ts         주간 할당량 규칙
+src/translation/     게시글 번역 함수 (진입점, 조각, 번역 호출, 저장)
 infra/               Terraform (API Gateway, Lambda, IAM)
 ```
 
@@ -60,7 +78,7 @@ infra/               Terraform (API Gateway, Lambda, IAM)
 pnpm install
 pnpm typecheck
 pnpm test
-pnpm build   # dist/index.mjs 를 만든 뒤 번들을 불러와 보는 smoke 검사(pnpm smoke)까지 실행
+pnpm build   # dist/index.mjs, dist/translation/index.mjs 를 만든 뒤 번들을 불러와 보는 smoke 검사(pnpm smoke)까지 실행
 ```
 
 ## 환경 변수
@@ -80,6 +98,8 @@ Lambda 환경 변수는 Terraform(`infra/lambda.tf`)이 주입함. 값은 git �
 | `SENTRY_ENVIRONMENT` | `sentry_environment` | Sentry environment (기본 `production`) |
 | `AWS_REGION` | (Lambda 가 자동으로 넣음) | Anthropic 연동·SDK 리전 |
 
+번역 함수(`infra/translation.tf`)는 `DATABASE_URL` 에 `translation_database_url`(번역 전용 계정)을 넣고, Anthropic·Sentry 값은 작성 함수와 같이 씀. Supabase 키는 넣지 않음.
+
 변수 견본은 `infra/terraform.tfvars.example` 에 있음 (필수·선택 표시, 기본값이 있는 설정, 적용 후 comdraft 에 넣을 출력값 포함).
 
 ### DB 계정 (최소 권한)
@@ -89,6 +109,14 @@ Lambda 는 웹 앱 계정(`comdraft`)이 아니라 전용 계정 `comdraft_lambd
 - 읽기: 작업 행(`draft_prompt`), 초안의 id·주인·저장소(본문 제외), 저장소 owner/name, 사용자 id·등급·밴·사용량 초기화 시각(이름·이메일 제외), 사용량 정책, AI 중지 설정, 어드민 프롬프트
 - 쓰기: 작업 행의 상태·결과·사용량 칸 13개, 프롬프트 기본값(`ai_prompt_default`)
 - 그 밖의 테이블(게시글, 계정·토큰, 이미지 등)과 칸은 접근 불가
+
+번역 함수는 따로 `comdraft_translation` 계정으로 접속함 (`infra/translation-db-role.sql`).
+
+- 읽기: 번역 작업 행, 글의 id·updated_at(본문 제외), 번역 행의 키(post_id, locale, origin, 본문 제외), AI 중지 설정
+- 쓰기: 번역 작업의 상태·사용량 칸, AI 번역 행 (지우기 없음). DB 정책(RLS)이 machine 행만, 그 글·언어의 running 작업이 있을 때만 허용
+- 사용자·초안·저장소·게시글 본문은 접근 불가
+
+적용은 아래 1~2 와 같고 파일만 `infra/translation-db-role.sql`, 주소는 `translation_database_url` 의 `comdraft_translation.<프로젝트 ref>` 로 넣음.
 
 Lambda 코드가 새 칸이나 테이블을 읽거나 쓰게 되면 `infra/db-role.sql` 과 운영 DB 권한을 함께 늘려야 함 (늘리지 않으면 작업이 권한 오류로 실패).
 
@@ -140,6 +168,8 @@ Anthropic 인증은 API 키 없이 **Workload Identity Federation** 을 씀. Lam
 5. 일일 현황 보고: 적용 후 `daily_report_email` 로 온 AWS 확인 메일의 "Confirm subscription" 을 누르고,
    `daily_report_topic_arn` 출력값을 comdraft 의 Vercel 환경 변수 `DAILY_REPORT_TOPIC_ARN` 에 등록
    (발행은 4번의 invoker 사용자 키를 그대로 사용, Terraform 사용자에게 SNS 토픽·구독 권한이 필요)
+6. 번역: `translation_api_url` 출력값을 comdraft 의 Vercel 환경 변수 `TRANSLATION_API_URL` 에 넣고 `TRANSLATION_RUNNER=lambda` 로 켬
+   (호출 키는 4번의 invoker 사용자 키를 그대로 씀, 이 사용자 정책에 `POST /translations` 가 함께 들어 있음)
 
 ## 배포 순서
 
@@ -149,6 +179,13 @@ comdraft 와 함께 바뀌는 변경은 아래 순서를 지킵니다.
 2. comdraft(Next.js) 배포: Lambda 가 읽는 작업 기록(예: `draft_prompt.reference_urls`)을 새 코드가 먼저 쓰도록 **Lambda 보다 먼저**
 3. `pnpm build` 후 `infra` 에서 `terraform apply` 로 Lambda 배포
 
+번역 함수를 처음 켤 때:
+
+1. comdraft 마이그레이션 0033(번역 작업 테이블과 번역 행 정책)을 운영에 적용하고 comdraft 배포 (`TRANSLATION_RUNNER` 가 비어 있으면 번역 기능은 화면에서 숨겨짐)
+2. 운영 DB 에 `infra/translation-db-role.sql` 적용, `translation_database_url` 작성
+3. `pnpm build` → `terraform apply` (번역 함수, `/translations` 경로, invoker 권한)
+4. Vercel 에 `TRANSLATION_API_URL`, `TRANSLATION_RUNNER=lambda` 를 넣고 다시 배포
+
 ## 주의
 
 - 런타임은 `nodejs22.x`: undici 8 이 Node 22.19 이상을 요구하므로, 배포 전에 AWS 의 nodejs22.x 런타임 패치 버전이 22.19 이상인지 확인할 것
@@ -156,4 +193,5 @@ comdraft 와 함께 바뀌는 변경은 아래 순서를 지킵니다.
 - Terraform IAM 사용자에게 실행 역할의 인라인 정책을 붙일 권한(`iam:PutRolePolicy` 등, `role/terraform-lambda-*` 범위)이 있어야 함
 - Lambda 실행 시간 제한(`lambda_timeout_seconds`)과 비동기 대기 시간(`lambda_max_event_age_seconds`)은
   comdraft 의 `GENERATION_LAMBDA_TIMEOUT_MS`, `GENERATION_QUEUED_TIMEOUT_MS` 와 맞출 것
-- 신규 계정은 Lambda 계정 동시성 한도가 10 이라 예약 동시성을 걸 수 없음: 한도 상향 전까지 `lambda_reserved_concurrency = -1`
+- 신규 계정은 Lambda 계정 동시성 한도가 10 이라 예약 동시성을 걸 수 없음: 한도 상향 전까지 `lambda_reserved_concurrency = -1` (번역 함수의 `translation_reserved_concurrency` 도 같음, 상향 후 2 권장)
+- 번역 함수 실행 시간 제한(`translation_timeout_seconds`, 300초)은 comdraft 의 `TRANSLATION_STALE_MS`(15분)보다 짧게 둘 것

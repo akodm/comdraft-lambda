@@ -23,7 +23,7 @@ export interface LambdaConfig {
   awsRegion: string;
 }
 
-const requireEnv = (env: NodeJS.ProcessEnv, key: string) => {
+export const requireEnv = (env: NodeJS.ProcessEnv, key: string) => {
   const value = env[key];
 
   if (!value) {
@@ -33,15 +33,31 @@ const requireEnv = (env: NodeJS.ProcessEnv, key: string) => {
   return value;
 };
 
+// 작성 함수와 번역 함수가 같이 쓰는 Anthropic 연동 설정
+export const loadFederation = (env: NodeJS.ProcessEnv): FederationConfig => ({
+  federationRuleId: requireEnv(env, 'ANTHROPIC_FEDERATION_RULE_ID'),
+  organizationId: requireEnv(env, 'ANTHROPIC_ORGANIZATION_ID'),
+  serviceAccountId: requireEnv(env, 'ANTHROPIC_SERVICE_ACCOUNT_ID'),
+  workspaceId: env.ANTHROPIC_WORKSPACE_ID || undefined,
+});
+
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env): LambdaConfig => ({
   databaseUrl: requireEnv(env, 'DATABASE_URL'),
   supabaseUrl: requireEnv(env, 'SUPABASE_URL'),
   supabasePublishableKey: requireEnv(env, 'SUPABASE_PUBLISHABLE_KEY'),
-  federation: {
-    federationRuleId: requireEnv(env, 'ANTHROPIC_FEDERATION_RULE_ID'),
-    organizationId: requireEnv(env, 'ANTHROPIC_ORGANIZATION_ID'),
-    serviceAccountId: requireEnv(env, 'ANTHROPIC_SERVICE_ACCOUNT_ID'),
-    workspaceId: env.ANTHROPIC_WORKSPACE_ID || undefined,
-  },
+  federation: loadFederation(env),
+  awsRegion: requireEnv(env, 'AWS_REGION'),
+});
+
+// 번역 함수 설정: 번역 전용 DB 계정(comdraft_translation, infra/translation-db-role.sql)과 Anthropic 연동만 (Supabase 키 없음)
+export interface TranslationConfig {
+  databaseUrl: string;
+  federation: FederationConfig;
+  awsRegion: string;
+}
+
+export const loadTranslationConfig = (env: NodeJS.ProcessEnv = process.env): TranslationConfig => ({
+  databaseUrl: requireEnv(env, 'DATABASE_URL'),
+  federation: loadFederation(env),
   awsRegion: requireEnv(env, 'AWS_REGION'),
 });

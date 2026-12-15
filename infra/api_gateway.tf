@@ -118,6 +118,13 @@ resource "aws_api_gateway_deployment" "generation" {
       aws_api_gateway_integration.lambda,
       aws_api_gateway_method_response.accepted,
       aws_api_gateway_integration_response.accepted,
+      # 번역 요청 (infra/translation.tf)
+      aws_api_gateway_resource.translations,
+      aws_api_gateway_model.translation_request,
+      aws_api_gateway_method.translation_post,
+      aws_api_gateway_integration.translation,
+      aws_api_gateway_method_response.translation_accepted,
+      aws_api_gateway_integration_response.translation_accepted,
     ]))
   }
 
