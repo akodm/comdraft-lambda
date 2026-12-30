@@ -6,7 +6,7 @@ resource "aws_lambda_function" "translation" {
   function_name    = "${var.name}-translation"
   description      = "comdraft 게시글 AI 번역"
   role             = aws_iam_role.lambda.arn
-  runtime          = "nodejs22.x"
+  runtime          = "nodejs24.x"
   architectures    = ["arm64"]
   handler          = "translation/index.handler"
   filename         = data.archive_file.lambda.output_path

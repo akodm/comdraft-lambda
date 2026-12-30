@@ -58,7 +58,7 @@ resource "aws_lambda_function" "generation" {
   function_name    = var.name
   description      = "comdraft AI 초안 작성 (구분 → 분석 → 작성)"
   role             = aws_iam_role.lambda.arn
-  runtime          = "nodejs22.x"
+  runtime          = "nodejs24.x"
   architectures    = ["arm64"]
   handler          = "index.handler"
   filename         = data.archive_file.lambda.output_path
