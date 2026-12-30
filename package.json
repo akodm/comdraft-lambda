@@ -6,11 +6,11 @@
   "type": "module",
   "packageManager": "pnpm@11.24.0",
   "engines": {
-    "node": ">=22.19",
+    "node": ">=24",
     "pnpm": ">=11.24.0"
   },
   "scripts": {
-    "build": "esbuild index=src/handler.ts translation/index=src/translation/handler.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --out-extension:.js=.mjs --banner:js=\"import { createRequire as __bannerCreateRequire } from 'node:module'; const require = __bannerCreateRequire(import.meta.url);\" && pnpm smoke",
+    "build": "esbuild index=src/handler.ts translation/index=src/translation/handler.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist --out-extension:.js=.mjs --banner:js=\"import { createRequire as __bannerCreateRequire } from 'node:module'; const require = __bannerCreateRequire(import.meta.url);\" && pnpm smoke",
     "smoke": "node scripts/smoke.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test \"src/**/*.test.ts\""
@@ -29,7 +29,7 @@
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.152",
-    "@types/node": "^22.15.0",
+    "@types/node": "^24.0.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.8.0"
   }

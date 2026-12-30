@@ -188,7 +188,7 @@ comdraft 와 함께 바뀌는 변경은 아래 순서를 지킵니다.
 
 ## 주의
 
-- 런타임은 `nodejs22.x`: undici 8 이 Node 22.19 이상을 요구하므로, 배포 전에 AWS 의 nodejs22.x 런타임 패치 버전이 22.19 이상인지 확인할 것
+- 런타임은 `nodejs24.x` (AWS 지원 종료 2028-04-30): 올릴 때는 `infra/lambda.tf`, `infra/translation.tf` 의 `runtime` 과 `package.json` 의 `--target`, `engines.node`, `@types/node` 를 함께 바꿀 것
 - `infra/terraform.tfstate` 에 Lambda 환경 변수(DB 주소 등)가 평문으로 저장됨: 공유하거나 커밋하지 않음 (Anthropic 은 연동 방식이라 키가 남지 않음)
 - Terraform IAM 사용자에게 실행 역할의 인라인 정책을 붙일 권한(`iam:PutRolePolicy` 등, `role/terraform-lambda-*` 범위)이 있어야 함
 - Lambda 실행 시간 제한(`lambda_timeout_seconds`)과 비동기 대기 시간(`lambda_max_event_age_seconds`)은
